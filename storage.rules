@@ -1,0 +1,75 @@
+rules_version = '2';
+
+// Cloud Storage Security Rules for PiggyBank Collaborative Shared-Wallet Platform
+// Enforces: authentication, wallet membership via Firestore lookup, strict MIME types, and file size caps.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isActiveWalletMember(walletId) {
+      return isAuthenticated() &&
+        firestore.exists(/databases/(default)/documents/wallet_members/$(walletId + '_' + request.auth.uid)) &&
+        firestore.get(/databases/(default)/documents/wallet_members/$(walletId + '_' + request.auth.uid)).data.status == 'active';
+    }
+
+    function isWalletApprover(walletId) {
+      let memberPath = /databases/(default)/documents/wallet_members/$(walletId + '_' + request.auth.uid);
+      return isAuthenticated() &&
+        firestore.exists(memberPath) &&
+        firestore.get(memberPath).data.status == 'active' &&
+        firestore.get(memberPath).data.canApprove == true;
+    }
+
+    function isValidImage() {
+      return request.resource != null &&
+        request.resource.contentType.matches('image/(png|jpeg|webp)') &&
+        request.resource.size > 0 &&
+        request.resource.size <= 5 * 1024 * 1024; // 5 MB max
+    }
+
+    function isValidDocument() {
+      return request.resource != null &&
+        request.resource.contentType.matches('(application/pdf|image/(png|jpeg|webp))') &&
+        request.resource.size > 0 &&
+        request.resource.size <= 10 * 1024 * 1024; // 10 MB max
+    }
+
+    // 1. KYC Documents: strictly private to the owning user (write-once/replace, no public read)
+    match /kyc/{userId}/{fileName} {
+      allow read: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && isValidDocument()
+        && fileName.size() <= 120;
+      allow delete: if false; // Retain KYC artifacts per compliance policy
+    }
+
+    // 2. Wallet Avatars: readable by active wallet members, updatable only by approvers (co_owner / guardian / owner)
+    match /wallets/{walletId}/avatars/{fileName} {
+      allow read: if isActiveWalletMember(walletId);
+      allow create, update: if isWalletApprover(walletId)
+        && isValidImage()
+        && fileName.size() <= 120;
+      allow delete: if isWalletApprover(walletId);
+    }
+
+    // 3. Transaction Receipts: readable and uploadable by active wallet members, immutable once uploaded
+    match /wallets/{walletId}/receipts/{txId}/{fileName} {
+      allow read: if isActiveWalletMember(walletId);
+      allow create: if isActiveWalletMember(walletId)
+        && isValidDocument()
+        && fileName.size() <= 120;
+      allow update, delete: if false; // Receipts tied to immutable ledger entries
+    }
+
+    // Default deny everything else
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

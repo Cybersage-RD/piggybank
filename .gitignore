@@ -1,0 +1,49 @@
+# Dependencies
+node_modules/
+functions/node_modules/
+tests/rules/node_modules/
+.pnp/
+.pnp.js
+
+# Next.js build outputs
+.next/
+out/
+build/
+functions/lib/
+
+# Environment variables & secrets (NEVER commit!)
+.env
+.env.*
+!.env.example
+!.env.development.example
+!.env.staging.example
+!.env.production.example
+
+# Firebase local state & logs
+.firebase/
+firebase-debug.log
+firebase-debug.*.log
+firestore-debug.log
+ui-debug.log
+storage-debug.log
+pubsub-debug.log
+
+# Service account keys & certificates
+*service-account*.json
+*firebase-adminsdk*.json
+*.pem
+*.key
+*.p12
+
+# Testing & coverage
+coverage/
+.vitest/
+
+# IDE & OS metadata
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*

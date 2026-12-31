@@ -1,0 +1,8 @@
+{
+  "projects": {
+    "default": "piggybank-dev",
+    "development": "piggybank-dev",
+    "staging": "piggybank-staging",
+    "production": "piggybank-prod"
+  }
+}
